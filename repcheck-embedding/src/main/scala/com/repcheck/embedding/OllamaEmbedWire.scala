@@ -11,13 +11,14 @@ private[embedding] object OllamaEmbedWire {
 
   def embedUri(baseUri: Uri): Uri = baseUri / "api" / "embed"
 
-  def requestJson(config: OllamaConfig, texts: List[String]): Json =
-    Json.obj(
+  def requestJson(config: OllamaConfig, texts: List[String]): Json = {
+    val base = Json.obj(
       "model"      -> config.model.asJson,
       "input"      -> Json.fromValues(texts.map(_.asJson)),
       "dimensions" -> config.expectedDimension.asJson,
-      "keep_alive" -> s"${config.keepAlive.toSeconds}s".asJson,
     )
+    config.keepAlive.fold(base)(duration => base.deepMerge(Json.obj("keep_alive" -> s"${duration.toSeconds}s".asJson)))
+  }
 
   /**
    * Classify a non-2xx reply: a 400 whose body names "context length" is the typed poison-input error — retrying the

@@ -31,7 +31,7 @@ class OllamaEmbeddingConformanceSpec extends AsyncFlatSpec with AsyncIOSpec with
     baseUri = Uri.unsafeFromString(baseUri),
     model = model,
     expectedDimension = 1024,
-    keepAlive = 5.minutes,
+    keepAlive = Some(5.minutes),
     requestTimeout = 120.seconds, // first call may load the model
     retry = RetryConfig(maxRetries = 2, initialBackoffMs = 500L, maxBackoffMs = 5000L),
   )

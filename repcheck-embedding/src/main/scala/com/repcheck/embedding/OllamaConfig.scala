@@ -15,7 +15,9 @@ import com.repcheck.utils.http4s.Http4sConfigReaders.given
  * Connect timeout is owned by whoever builds the injected http4s `Client`.
  *
  * @param keepAlive
- *   sent on every request so the embedding model stays loaded between batches — no cold reloads mid-backfill
+ *   `Some(d)` is sent on every request so the model stays loaded between batches; **`None` omits the field entirely**
+ *   so the SERVER's policy (`OLLAMA_KEEP_ALIVE` env, e.g. the ingestion stack's 24h) governs — a request-level value
+ *   would silently override it
  * @param expectedDimension
  *   every returned vector must have exactly this many components (D6: 1024) or the call fails loudly
  */
@@ -23,7 +25,7 @@ final case class OllamaConfig(
   baseUri: Uri,
   model: String,
   expectedDimension: Int,
-  keepAlive: FiniteDuration,
+  keepAlive: Option[FiniteDuration],
   requestTimeout: FiniteDuration,
   retry: RetryConfig,
 ) derives ConfigReader

@@ -16,7 +16,7 @@ class OllamaEmbedWireSpec extends AnyFlatSpec with Matchers {
     baseUri = Uri.unsafeFromString("http://localhost:11434"),
     model = "qwen3-embedding:0.6b",
     expectedDimension = 3,
-    keepAlive = 300.seconds,
+    keepAlive = Some(300.seconds),
     requestTimeout = 30.seconds,
     retry = RetryConfig(),
   )
@@ -31,6 +31,12 @@ class OllamaEmbedWireSpec extends AnyFlatSpec with Matchers {
     cursor.get[List[String]]("input") shouldBe Right(List("a", "b"))
     cursor.get[Int]("dimensions") shouldBe Right(3)
     cursor.get[String]("keep_alive") shouldBe Right("300s")
+  }
+
+  it should "OMIT keep_alive when unset, so the server's OLLAMA_KEEP_ALIVE policy governs" in {
+    val cursor = OllamaEmbedWire.requestJson(config.copy(keepAlive = None), List("a")).hcursor
+    cursor.downField("keep_alive").focus shouldBe None
+    cursor.get[String]("model") shouldBe Right("qwen3-embedding:0.6b") // the rest of the request is unchanged
   }
 
   "httpFailure" should "classify a 400 naming context length as the typed poison-input error" in {

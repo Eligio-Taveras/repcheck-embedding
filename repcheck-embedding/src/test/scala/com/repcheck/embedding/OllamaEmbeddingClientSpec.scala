@@ -46,7 +46,7 @@ class OllamaEmbeddingClientSpec
       baseUri = Uri.unsafeFromString(server.baseUrl()),
       model = "test-embed",
       expectedDimension = 3,
-      keepAlive = 60.seconds,
+      keepAlive = Some(60.seconds),
       requestTimeout = requestTimeout,
       retry = fastRetry,
     )
