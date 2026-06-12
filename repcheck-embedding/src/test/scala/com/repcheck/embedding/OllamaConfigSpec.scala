@@ -27,11 +27,24 @@ class OllamaConfigSpec extends AnyFlatSpec with Matchers {
         config.baseUri.renderString shouldBe "http://localhost:11434"
         config.model shouldBe "qwen3-embedding:0.6b"
         config.expectedDimension shouldBe 1024
-        config.keepAlive shouldBe 5.minutes
+        config.keepAlive shouldBe Some(5.minutes)
         config.requestTimeout shouldBe 60.seconds
         config.retry.maxRetries shouldBe 2
       case Left(failures) => fail(s"expected a loaded config, got $failures")
     }
+  }
+
+  it should "load keep-alive as None when the key is absent (server policy governs)" in {
+    val withoutKeepAlive = ConfigSource.string(
+      """{
+        |  base-uri = "http://localhost:11434"
+        |  model = "qwen3-embedding:0.6b"
+        |  expected-dimension = 1024
+        |  request-timeout = 60s
+        |  retry { max-retries = 2, initial-backoff-ms = 10, max-backoff-ms = 1000, backoff-multiplier = 2.0 }
+        |}""".stripMargin
+    )
+    withoutKeepAlive.load[OllamaConfig].map(_.keepAlive) shouldBe Right(None)
   }
 
   it should "reject a malformed base URI" in {
