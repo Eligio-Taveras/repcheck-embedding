@@ -31,8 +31,7 @@ lazy val commonSettings = Seq(
     envCreds.orElse(fileCreds).toSeq
   },
   resolvers ++= Seq(
-    "GitHub Packages - shared-models" at "https://maven.pkg.github.com/Eligio-Taveras/repcheck-shared-models",
-    "GitHub Packages - pipeline-models" at "https://maven.pkg.github.com/Eligio-Taveras/repcheck-pipeline-models",
+    "GitHub Packages - repcheck-utils" at "https://maven.pkg.github.com/Eligio-Taveras/repcheck-utils",
   ),
   libraryDependencies ++= Seq(
     "org.scalatest" %% "scalatest" % "3.2.18" % Test
@@ -76,14 +75,19 @@ lazy val repcheckembedding = (project in file("repcheck-embedding"))
   .settings(
     commonSettings,
     name := "repcheck-embedding",
-    libraryDependencies ++= http4sEmber ++ circe ++ pureConfig ++ fs2
-      ++ catsEffect ++ testDeps
-    ,
-    libraryDependencies += "com.h2database" % "h2" % "2.2.224" % Test,
-    libraryDependencies += "com.repcheck" %% "repchecksharedmodels" % "0.1.2",
-    libraryDependencies += "com.repcheck" %% "repcheck-pipeline-models" % "0.1.3",
-    // Circe semi-auto derivation for large case classes
-    scalacOptions += "-Xmax-inlines:64",
+    // F3 library: Ollama /api/embed client only — no streaming, no storage, no shared-models dependency
+    libraryDependencies ++= http4sEmber ++ circe ++ pureConfig ++ catsEffect ++ testDeps,
+    libraryDependencies += "com.repcheck" %% "repcheck-utils" % "0.1.5",        // RetryWrapper + NetworkAwareHttpClassifier + DockerRequired tag
+    libraryDependencies += "com.repcheck" %% "repcheck-utils-http4s" % "0.1.5", // ConfigReader[Uri]
+    // DockerRequired conformance specs need a live Ollama; excluded from `sbt test` (run them explicitly, see README)
+    Test / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-l", "DockerRequired"),
+    // Suppress Scala 3 ScalaTest-matcher warnings in TEST sources only (mirrors llm-adapter)
+    Test / scalacOptions += "-Wconf:msg=unused value of type:s",
+    Test / scalacOptions += "-Wconf:msg=is not declared infix:s",
+    // Coverage gate: every file must be >= 95% statement AND branch coverage or CI fails
+    coverageMinimumStmtPerFile   := 95,
+    coverageMinimumBranchPerFile := 95,
+    coverageFailOnMinimum         := true,
     exceptionUniquenessRootPackages := Seq("com.repcheck")
   )
 
