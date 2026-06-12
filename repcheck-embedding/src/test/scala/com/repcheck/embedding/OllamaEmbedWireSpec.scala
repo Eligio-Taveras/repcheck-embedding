@@ -25,11 +25,30 @@ class OllamaEmbedWireSpec extends AnyFlatSpec with Matchers {
     OllamaEmbedWire.embedUri(config.baseUri).renderString shouldBe "http://localhost:11434/api/embed"
   }
 
-  "requestJson" should "carry model, the input array, and keep_alive in seconds" in {
+  "requestJson" should "carry model, the input array, the requested dimensions, and keep_alive in seconds" in {
     val cursor = OllamaEmbedWire.requestJson(config, List("a", "b")).hcursor
     cursor.get[String]("model") shouldBe Right("qwen3-embedding:0.6b")
     cursor.get[List[String]]("input") shouldBe Right(List("a", "b"))
+    cursor.get[Int]("dimensions") shouldBe Right(3)
     cursor.get[String]("keep_alive") shouldBe Right("300s")
+  }
+
+  "httpFailure" should "classify a 400 naming context length as the typed poison-input error" in {
+    OllamaEmbedWire.httpFailure(400, """{"error":"input exceeds maximum context length"}""", List("ab", "c")) match {
+      case EmbeddingContextLengthExceeded(detail, totalChars) =>
+        detail should include("context length")
+        totalChars shouldBe 3
+      case other => fail(s"expected EmbeddingContextLengthExceeded, got $other")
+    }
+  }
+
+  it should "leave any other non-2xx as the generic HTTP error" in {
+    OllamaEmbedWire.httpFailure(400, "plain bad request", List("a")) shouldBe OllamaEmbedHttpError(
+      400,
+      "plain bad request",
+    )
+    OllamaEmbedWire.httpFailure(503, "context length mentioned but not a 400", List("a")) shouldBe
+      OllamaEmbedHttpError(503, "context length mentioned but not a 400")
   }
 
   "parseReply" should "decode the embeddings matrix" in {

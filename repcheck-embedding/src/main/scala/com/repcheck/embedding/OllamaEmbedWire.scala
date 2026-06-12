@@ -15,8 +15,20 @@ private[embedding] object OllamaEmbedWire {
     Json.obj(
       "model"      -> config.model.asJson,
       "input"      -> Json.fromValues(texts.map(_.asJson)),
+      "dimensions" -> config.expectedDimension.asJson,
       "keep_alive" -> s"${config.keepAlive.toSeconds}s".asJson,
     )
+
+  /**
+   * Classify a non-2xx reply: a 400 whose body names "context length" is the typed poison-input error — retrying the
+   * same oversized input always fails the same way, so callers mark it Failed-Systemic (the data-ingestion lesson).
+   */
+  def httpFailure(status: Int, rawBody: String, texts: List[String]): Exception =
+    if (status == 400 && rawBody.toLowerCase.contains("context length")) {
+      EmbeddingContextLengthExceeded(rawBody.trim, texts.map(_.length).sum)
+    } else {
+      OllamaEmbedHttpError(status, rawBody)
+    }
 
   def parseReply(rawBody: String): Either[OllamaEmbedResponseParseFailed, List[Array[Float]]] =
     for {

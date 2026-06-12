@@ -29,9 +29,11 @@ class OllamaEmbedErrorClassifierSpec extends AnyFlatSpec with Matchers {
     classifier.classify(new ConnectException("refused")) shouldBe ErrorClass.Transient
   }
 
-  it should "treat validation and parse failures as systemic" in {
+  it should "treat validation, parse, and poison-input failures as systemic" in {
     classifier.classify(EmbeddingDimensionMismatch(1024, 768, 0)) shouldBe ErrorClass.Systemic
     classifier.classify(OllamaEmbedResponseParseFailed("d", "b")) shouldBe ErrorClass.Systemic
+    classifier.classify(EmbeddingContextLengthExceeded("too long", 99)) shouldBe ErrorClass.Systemic
+    classifier.classify(EmbeddingInputEmpty(0)) shouldBe ErrorClass.Systemic
   }
 
 }
