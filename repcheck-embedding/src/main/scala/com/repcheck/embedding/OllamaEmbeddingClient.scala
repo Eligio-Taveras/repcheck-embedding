@@ -38,6 +38,7 @@ final class OllamaEmbeddingClient[F[_]: Async: UUIDGen](client: Client[F], confi
       case Nil => Async[F].pure(Nil)
       case _ =>
         for {
+          _             <- rejectEmptyInputs(texts)
           correlationId <- UUIDGen.randomUUID[F]
           embeddings <- retry.withRetry(
             postEmbed(texts),
@@ -47,6 +48,13 @@ final class OllamaEmbeddingClient[F[_]: Async: UUIDGen](client: Client[F], confi
             correlationId,
           )
         } yield embeddings
+    }
+
+  /** Ollama 400s on empty input strings with an opaque body — fail loudly BEFORE the wire, naming the index. */
+  private[embedding] def rejectEmptyInputs(texts: List[String]): F[Unit] =
+    texts.zipWithIndex.collectFirst { case (text, index) if text.trim.isEmpty => index } match {
+      case Some(index) => Async[F].raiseError(EmbeddingInputEmpty(index))
+      case None        => Async[F].unit
     }
 
   private def postEmbed(texts: List[String]): F[List[Array[Float]]] = {
@@ -62,7 +70,7 @@ final class OllamaEmbeddingClient[F[_]: Async: UUIDGen](client: Client[F], confi
               .flatMap(OllamaEmbedWire.validated(_, texts.size, config.expectedDimension))
               .liftTo[F]
           } else {
-            Async[F].raiseError(OllamaEmbedHttpError(response.status.code, rawBody))
+            Async[F].raiseError(OllamaEmbedWire.httpFailure(response.status.code, rawBody, texts))
           }
         }
       }

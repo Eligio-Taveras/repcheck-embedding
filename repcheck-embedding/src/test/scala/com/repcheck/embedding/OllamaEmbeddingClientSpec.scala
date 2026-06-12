@@ -83,6 +83,28 @@ class OllamaEmbeddingClientSpec
     }
   }
 
+  it should "reject an empty or whitespace-only input BEFORE the wire call, naming its index" in {
+    withClient(config())(_.embedBatch(List("a", "   ", "c"))).attempt.asserting {
+      case Left(EmbeddingInputEmpty(index)) =>
+        index shouldBe 1
+        countRequests() shouldBe 0 // never reached Ollama
+      case other => fail(s"expected EmbeddingInputEmpty, got $other")
+    }
+  }
+
+  it should "surface a context-length 400 as the typed poison-input error without retrying" in {
+    server.stubFor(
+      post(urlEqualTo("/api/embed"))
+        .willReturn(aResponse().withStatus(400).withBody("""{"error":"exceeds maximum context length"}"""))
+    )
+    withClient(config())(_.embedBatch(List("a"))).attempt.asserting {
+      case Left(e: OllamaEmbedRequestFailed) =>
+        e.underlying shouldBe a[EmbeddingContextLengthExceeded]
+        countRequests() shouldBe 1 // systemic: no retry on a poison input
+      case other => fail(s"expected OllamaEmbedRequestFailed, got $other")
+    }
+  }
+
   it should "reject a count mismatch as systemic" in {
     stubOk() // 2 vectors for 3 inputs
     withClient(config())(_.embedBatch(List("a", "b", "c"))).attempt.asserting {
