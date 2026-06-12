@@ -1,6 +1,21 @@
 # repcheck-embedding
 
-A new RepCheck module
+1024-dim semantic embeddings over Ollama's batched `/api/embed` (bill-decomposition plan F3). `SemanticEmbeddingService[F]`
+exposes `embed` / `embedBatch` (one wire call per batch, `keep_alive` keeps the model warm); every reply is validated
+for exact count and dimension — a misconfigured model fails loudly, never with silently-wrong vectors. Vectors are
+`Array[Float]` today (type-safe `Vector1024` is a deferred one-shot conversion, decision A).
+
+## Conformance tests against live Ollama (DockerRequired)
+
+`OllamaEmbeddingConformanceSpec` asserts the F3 gate against a REAL Ollama (excluded from `sbt test`): exact 1024-dim,
+determinism, and batch == per-item. Pull the model once (`ollama pull qwen3-embedding:0.6b`), then pipe a command file:
+
+```text
+set repcheckembedding / Test / testOptions := Seq(Tests.Argument(TestFrameworks.ScalaTest, "-n", "DockerRequired"))
+repcheckembedding/testOnly com.repcheck.embedding.OllamaEmbeddingConformanceSpec
+```
+
+Override with `OLLAMA_BASE_URI` / `OLLAMA_EMBED_MODEL` env vars.
 
 Part of the [RepCheck](https://github.com/Eligio-Taveras) platform -- a citizen-facing system that helps users understand how their legislators vote relative to their personal political interests.
 
